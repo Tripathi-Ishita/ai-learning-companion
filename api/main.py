@@ -17,6 +17,8 @@ from rag.chunk import chunk_documents
 from rag.vectorstore import add_documents
 from agents.graph import app as graph_app
 from agents.profile import load_profile
+from api.safe_names import safe_filename
+from fastapi import HTTPException
 
 api = FastAPI(title="Studybook API")
 
@@ -48,6 +50,10 @@ def _ingest(source: str, source_type: str) -> dict:
 async def upload(file: UploadFile = File(None), url: str = Form(None)):
     """Accepts EITHER an uploaded file OR a link."""
     if file is not None:
+        try:
+            file.filename=safe_filename(file.filename)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid filename")
         path = os.path.join(UPLOAD_DIR, file.filename)
         with open(path, "wb") as f:
             shutil.copyfileobj(file.file, f)
