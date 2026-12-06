@@ -19,10 +19,12 @@ from agents.graph import app as graph_app
 from agents.profile import load_profile
 from api.safe_names import safe_filename
 from fastapi import HTTPException
+from api.file_checks import is_allowed_file
 
 api = FastAPI(title="Studybook API")
 
 UPLOAD_DIR = "data/uploads"
+MAX_UPLOAD_BYTES=10*1024*1024
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
@@ -54,9 +56,18 @@ async def upload(file: UploadFile = File(None), url: str = Form(None)):
             file.filename=safe_filename(file.filename)
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid filename")
+        # The data is read in bytes
+        data=await file.read()
+        #reject file if huge
+        if len(data)>MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="content too large(max 10 MB)")
+        #reject file if not allowed type
+        if not  is_allowed_file(file.filename, data):
+            raise HTTPException(status_code=400, detail="Invalid file")
+
         path = os.path.join(UPLOAD_DIR, file.filename)
         with open(path, "wb") as f:
-            shutil.copyfileobj(file.file, f)
+            f.write(data)
         source_type = "pdf" if file.filename.lower().endswith(".pdf") else "notes"
         return _ingest(path, source_type)
 
