@@ -3,7 +3,7 @@ so an agent can search documents."""
 
 from langchain_core.tools import tool
 from rag.retrieve import retrieve
-
+from rag.citations import format_citation
 
 @tool
 def search_documents(query: str) -> str:
@@ -17,9 +17,8 @@ def search_documents(query: str) -> str:
     # Format chunks WITH their source, so the agent can cite them.
     formatted = []
     for chunk in chunks:
-        source = chunk.metadata.get("source", "unknown")
-        page = chunk.metadata.get("page", "?")
-        formatted.append(f"[from {source}, page {page}]\n{chunk.page_content}")
+        # # one tested function decides how a source is shown, so labels can't drift from the tests
+        formatted.append(f"[from {format_citation(chunk.metadata)}]\n{chunk.page_content}")
 
     return "\n\n".join(formatted)
 
