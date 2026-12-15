@@ -14,7 +14,8 @@ from pydantic import BaseModel
 from langchain_core.messages import HumanMessage, ToolMessage
 from ingestion.loader import load_source
 from rag.chunk import chunk_documents
-from rag.vectorstore import add_documents
+from rag.vectorstore import get_vectorstore
+from rag.replace import replace_document
 from agents.graph import app as graph_app
 from agents.profile import load_profile
 from api.safe_names import safe_filename
@@ -38,13 +39,15 @@ def ping():
     return {"status": "alive"}
 
 
-def _ingest(source: str, source_type: str) -> dict:
+def _ingest(source: str, source_type: str, doc_id:str) -> dict:
     """load -> chunk -> store. Shared by both upload paths."""
     docs = load_source(source, source_type)
     if not docs:
         return {"ok": False, "source": source, "chunks_added": 0}
     chunks = chunk_documents(docs)
-    add_documents(chunks)
+    store=get_vectorstore()
+    # replace does both- add new or replace old; to keep clean file chunks.
+    replace_document(store , doc_id, chunks)
     return {"ok": True, "source": source, "chunks_added": len(chunks)}
 
 
@@ -69,11 +72,11 @@ async def upload(file: UploadFile = File(None), url: str = Form(None)):
         with open(path, "wb") as f:
             f.write(data)
         source_type = "pdf" if file.filename.lower().endswith(".pdf") else "notes"
-        return _ingest(path, source_type)
+        return _ingest(path, source_type, file.filename)
 
     if url:
         source_type = "youtube" if ("youtube.com" in url or "youtu.be" in url) else "web"
-        return _ingest(url, source_type)
+        return _ingest(url, source_type, url)
 
     return {"ok": False, "error": "send a file or a url"}
 

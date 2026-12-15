@@ -29,3 +29,28 @@ def test_replace_leaves_other_documents_alone(tmp_path):
     # Assert b.txt wasn't touched
     got_b=store.get(where={"doc_id":"b.txt"})
     assert len(got_b["ids"])==8
+
+# Case 3-uploading the same 3 chunks twice don't make 6
+def test_upload_twice_leaves_same_chunks(tmp_path):
+    # Arrange: upload same docs twice
+    store=make_store(tmp_path)
+    # create one and upload
+    replace_document(store, "myfile.txt", [Document(f"myfile chunk {i}") for i in range(3)])
+    # Act: upload again
+    replace_document(store, "myfile.txt", [Document(f"myfile chunk {i}") for i in range(3)])
+    # Assert: the chunk count is same
+    got_myfile=store.get(where={"doc_id":"myfile.txt"})
+    assert len(got_myfile["ids"])==3
+
+# Case 4: an empty list changes nothing
+def test_an_emptylist(tmp_path):
+    # Arrange: upload 4 chunks
+    store=make_store(tmp_path)
+    replace_document(store, "a.txt", [Document(f"a chunk {i}") for i in range(4)])
+    # Assert : function returns 0, store still has 4 chunks
+    # replace with empty []
+    result=replace_document(store, "a.txt", [])
+    assert result ==0
+    got_a=store.get(where={"doc_id":"a.txt"})
+    assert len(got_a["ids"])==4
+
