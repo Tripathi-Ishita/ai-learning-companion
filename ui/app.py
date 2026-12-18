@@ -155,14 +155,19 @@ question = st.chat_input("Ask anything about your material...")
 if question:
     # 1. record what the user said
     st.session_state.messages.append({"role": "user", "content": question})
-
-    # 2. ask the API
-    with st.spinner("Thinking..."):
-        r = requests.post(
-            f"{API_URL}/ask",
-            json={"question": question, "user_id": USER_ID},
-        )
-    data = r.json()      # {"answer": str, "intent": str, "chunks": list[str]}
+    # display the conversation instantly
+    with st.chat_message("user"):
+        st.write(question)
+    # display assistant bubble with spinner, then answer displays after API call.
+    with st.chat_message("assistant"):
+        with st.spinner("Thinking..."):
+            # ask api
+            r = requests.post(
+                        f"{API_URL}/ask",
+                        json={"question": question, "user_id": USER_ID},
+                    )
+            data = r.json()      # {"answer": str, "intent": str, "chunks": list[str]}
+        st.write(data["answer"])
 
     # 3. record what the assistant said
     st.session_state.messages.append({
@@ -171,6 +176,6 @@ if question:
         "intent": data.get("intent", "tutor"),
         "chunks": data.get("chunks", []),
     })
-
-    # 4. re-run so the two new messages paint immediately
     st.rerun()
+
+    
