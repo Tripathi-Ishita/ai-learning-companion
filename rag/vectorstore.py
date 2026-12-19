@@ -3,14 +3,14 @@ Two jobs: hand back the store, and add chunks to it. Path + model come from conf
 
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
-from config import embeddings, PERSIST_DIR
+from config import get_embedding_model, PERSIST_DIR
 
 
 def get_vectorstore() -> Chroma:
     """Open (or create) the Chroma store at the configured path."""
     return Chroma(
         persist_directory=PERSIST_DIR,        # the ONE path, from config
-        embedding_function=embeddings,        # the ONE model, from config
+        embedding_function=get_embedding_model(),        # the ONE model, from config
     )
 
 

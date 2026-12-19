@@ -3,7 +3,7 @@ Retrieve chunks, stuff them into a grounded prompt, LLM answers from them."""
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from config import llm
+from config import get_llm
 from rag.retrieve import retrieve
 
 
@@ -34,5 +34,5 @@ def ask(question: str) -> str:
         context=context,
         question=question,
     )
-    response = llm.invoke(messages)             # 4. LLM reads context + question, answers
+    response = get_llm().invoke(messages)             # 4. LLM reads context + question, answers
     return response.content

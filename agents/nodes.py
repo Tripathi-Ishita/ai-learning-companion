@@ -9,16 +9,16 @@ All three specialists get the SAME tool (search_documents).
 They differ only in their system prompt, which is their output contract.
 The router gets NO tools — it must never search.
 """
-
+from functools import lru_cache
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
-
-from config import llm
+from config import get_llm
 from agents.tools import tools
 from state import LearningState
 
-# Bind the tools once, at import time. Not inside the function.
-llm_with_tools = llm.bind_tools(tools)
-
+@lru_cache(maxsize=1)
+def get_llm_with_tools():
+    """The LLM with the search tool attached. Built on first use, then reused."""
+    return get_llm().bind_tools(tools)
 
 # ---------------------------------------------------------------- ROUTER
 
@@ -46,7 +46,7 @@ If the message genuinely fits none of the three, answer tutor.
 def route_intent(state: LearningState) -> dict:
     """Classify the latest human message into one of the three specialists.
 
-    Uses `llm`, NOT `llm_with_tools` — the router must never call a tool.
+    Uses `get_llm()`, NOT `get_llm_with_tools()` — the router must never call a tool.
     Resets step_count: the loop guard is per-turn, and the router runs once per turn.
     """
     human_messages = [m for m in state["messages"] if isinstance(m, HumanMessage)]
@@ -65,7 +65,7 @@ def route_intent(state: LearningState) -> dict:
 
     router_input = f"{context_block}Classify ONLY this message:\n{latest}"
 
-    response = llm.invoke([
+    response = get_llm().invoke([
         SystemMessage(content=ROUTER_INTENT_PROMPT),
         HumanMessage(content=router_input),
     ])
@@ -110,7 +110,7 @@ def tutor_node(state: LearningState) -> dict:
             "they would like explained. Do not invent a topic."
         )
 
-    response = llm_with_tools.invoke(
+    response = get_llm_with_tools().invoke(
         [SystemMessage(content=prompt)] + messages
     )
 
@@ -149,7 +149,7 @@ def quiz_node(state: LearningState) -> dict:
     """Generate multiple-choice questions from the student's material."""
     messages = state["messages"]
 
-    response = llm_with_tools.invoke(
+    response = get_llm_with_tools().invoke(
         [SystemMessage(content=QUIZ_PROMPT)] + messages
     )
 
@@ -183,7 +183,7 @@ def research_node(state: LearningState) -> dict:
     """Answer factually from the student's material, with citations."""
     messages = state["messages"]
 
-    response = llm_with_tools.invoke(
+    response = get_llm_with_tools().invoke(
         [SystemMessage(content=RESEARCH_PROMPT)] + messages
     )
 

@@ -2,7 +2,7 @@
 Nothing to do with the project. This exists only to make messages visible."""
 
 from langchain_core.messages import SystemMessage, HumanMessage
-from config import llm
+from config import get_llm
 
 conversation = [
     SystemMessage(content="You are a pirate. Answer in one short sentence."),
@@ -13,7 +13,7 @@ print("=== what we SEND (turn 1) ===")
 for m in conversation:
     print(type(m).__name__, "->", m.content)
 
-reply = llm.invoke(conversation)
+reply = get_llm().invoke(conversation)
 
 print("\n=== what COMES BACK ===")
 print(type(reply).__name__, "->", reply.content)
@@ -22,7 +22,7 @@ print(type(reply).__name__, "->", reply.content)
 conversation.append(reply)
 conversation.append(HumanMessage(content="What did I just ask you?"))
 
-reply2 = llm.invoke(conversation)
+reply2 = get_llm().invoke(conversation)
 
 print("\n=== turn 2 ===")
 print(type(reply2).__name__, "->", reply2.content)

@@ -3,9 +3,7 @@ Everything else in the project imports from here — single source of truth."""
 
 import os
 from dotenv import load_dotenv
-from langchain_groq import ChatGroq
-from langchain_community.embeddings.fastembed import FastEmbedEmbeddings
-
+from functools import lru_cache
 # Load .env FIRST — before anything tries to read a key.
 load_dotenv()
 
@@ -18,9 +16,18 @@ PERSIST_DIR = "data/chroma_db"        # the ONE Chroma path — never hardcode e
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 50
 
-# --- Shared clients, built ONCE and imported everywhere ---
-llm = ChatGroq(model=GROQ_MODEL)      # reads GROQ_API_KEY from env automatically
+# --- Shared clients: built on FIRST USE, then reused (not at import time) ---
+# Why: importing a module must stay cheap. Tests and CI import these modules
+# without a Groq key and without downloading the embedding model.
+@lru_cache(maxsize=1)                  # build once, hand back the same object after that
+def get_llm():
+    """The Groq chat model. Reads GROQ_API_KEY from env when first called."""
+    from langchain_groq import ChatGroq            # imported here so `import config` stays light
+    return ChatGroq(model=GROQ_MODEL)
 
-# Same sentence-transformers model as before, but run through fastembed (ONNX)
-# instead of torch — a much smaller install, which is what free hosting needs.
-embeddings = FastEmbedEmbeddings(model_name=EMBED_MODEL)
+@lru_cache(maxsize=1)
+def get_embedding_model():
+    """The embedding model (fastembed/ONNX, small install for free hosting).
+    Loaded (and downloaded the first time ever) only when first called."""
+    from langchain_community.embeddings.fastembed import FastEmbedEmbeddings
+    return FastEmbedEmbeddings(model_name=EMBED_MODEL)
