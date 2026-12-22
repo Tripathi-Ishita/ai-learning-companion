@@ -52,7 +52,7 @@ def _ingest(source: str, source_type: str, doc_id:str) -> dict:
 
 
 @api.post("/upload")
-async def upload(file: UploadFile = File(None), url: str = Form(None)):
+def upload(file: UploadFile = File(None), url: str = Form(None)):
     """Accepts EITHER an uploaded file OR a link."""
     if file is not None:
         try:
@@ -60,7 +60,7 @@ async def upload(file: UploadFile = File(None), url: str = Form(None)):
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid filename")
         # The data is read in bytes
-        data=await file.read()
+        data=file.file.read()
         #reject file if huge
         if len(data)>MAX_UPLOAD_BYTES:
             raise HTTPException(status_code=413, detail="content too large(max 10 MB)")
