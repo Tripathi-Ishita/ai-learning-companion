@@ -21,7 +21,7 @@ groq==0.37.1
 
 # Embeddings: same model (paraphrase-multilingual-MiniLM-L12-v2), run with
 # ONNX via fastembed instead of torch, so the install is far smaller.
-fastembed
+fastembed==0.9.1
 
 pypdf==6.14.2
 beautifulsoup4==4.15.0
