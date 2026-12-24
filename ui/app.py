@@ -8,6 +8,36 @@ import requests
 import streamlit as st
 
 API_URL = "http://127.0.0.1:8000"
+# Returns (data, None) on success
+# Returns (None, message) on failure
+def call_api(path, **kwargs):
+    """POST to the API.
+    Returns (data, None) on success, or (None, message for the user) on failure."""
+    # Step 1:Send the request
+    try:
+        response=requests.post(f"{API_URL}{path}", **kwargs, timeout=120)
+    except requests.exceptions.RequestException:
+        return(None, "Can't reach the server.Please try again in a minute.")
+    # Step 2:Parse the json
+    try:
+        data=response.json()
+    except ValueError:
+        data=None
+    # Step 3:Check if the request was successful
+    if not response.ok:
+        detail = data.get("detail") if isinstance(data, dict) else None
+
+        if isinstance(detail, str):
+            return (None, detail)
+        
+        return (None,f"Server error ({response.status_code}). Please try again." )
+    
+    # Sucessful HTTP response, but no json
+    if data is None:
+        return(None, "Server returned an unexpected reply")
+    # Step 5: Everything works
+    return (data, None)
+    
 
 
 st.set_page_config(page_title="Studybook", layout="wide")
@@ -45,12 +75,13 @@ with st.sidebar:
     # so without checking `handled` we would re-upload it on every click.
     if uploaded is not None and uploaded.name not in st.session_state.handled:
         with st.spinner(f"Indexing {uploaded.name}..."):
-            r = requests.post(
-                f"{API_URL}/upload",
+            data, error = call_api(
+                "/upload",
                 files={"file": (uploaded.name, uploaded.getvalue())},
             )
-        data = r.json()
-        if data.get("ok"):
+        if(error):
+            st.error(error)
+        elif data.get("ok"):
             badge = "PDF" if uploaded.name.lower().endswith(".pdf") else "TXT"
             st.session_state.sources.append((badge, uploaded.name))
             st.session_state.chunks_indexed += data["chunks_added"]
@@ -78,9 +109,10 @@ with st.sidebar:
 
     if submitted and url:
         with st.spinner("Indexing..."):
-            r = requests.post(f"{API_URL}/upload", data={"url": url})
-        data = r.json()
-        if data.get("ok"):
+            data, error = call_api("/upload", data={"url": url})
+        if(error):
+            st.error(error)
+        elif data.get("ok"):
             badge = "YT" if ("youtube.com" in url or "youtu.be" in url) else "WEB"
             st.session_state.sources.append((badge, url))
             st.session_state.chunks_indexed += data["chunks_added"]
@@ -162,20 +194,25 @@ if question:
     with st.chat_message("assistant"):
         with st.spinner("Thinking..."):
             # ask api
-            r = requests.post(
-                        f"{API_URL}/ask",
+            data, error = call_api(
+                        "/ask",
                         json={"question": question, "user_id": USER_ID},
                     )
-            data = r.json()      # {"answer": str, "intent": str, "chunks": list[str]}
-        st.write(data["answer"])
+            # {"answer": str, "intent": str, "chunks": list[str]}
+        if(error):
+            st.error(error)
+        else:
+            st.write(data["answer"])
 
-    # 3. record what the assistant said
-    st.session_state.messages.append({
-        "role": "assistant",
-        "content": data["answer"],
-        "intent": data.get("intent", "tutor"),
-        "chunks": data.get("chunks", []),
-    })
-    st.rerun()
+            # 3. record what the assistant said
+            st.session_state.messages.append({
+            "role": "assistant",
+            "content": data["answer"],
+            "intent": data.get("intent", "tutor"),
+            "chunks": data.get("chunks", []),
+            })
+            st.rerun()
+            
+    
 
     
